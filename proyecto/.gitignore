@@ -1,0 +1,5 @@
+build/
+*.o
+resultados.csv
+resultados_gpu_simulada.csv
+graficas.png

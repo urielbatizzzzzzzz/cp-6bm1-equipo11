@@ -1,12 +1,19 @@
-## Integrantes y roles
+# cp-6bm1-equipo11 — Cómputo Paralelo, ESCOM-IPN
 
-- **Uriel Castorela Cuevas** — Maestro de obra
-- **Marco Espino Carvajal** — Albañil
-- **Diego Nahum Salinas Gonzales** — Maestro albañil
+## Integrantes
+
+- Castorela Cuevas Uriel
+- Espino Carvajal Marco Moisés
+- Salinas Gonzales Diego Nahúm
+
+## Contenido
+
+- [practicas/](practicas/README.md): prácticas del curso (cómo compilar y ejecutar cada una).
+- [proyecto/](proyecto/README.md): proyecto final, multiplicación de matrices paralela en C++ (OpenMP + bloques de caché, con GPU T4 simulada).
 
 ## Fichas técnicas
 
-### Integrante 1 – Uriel Castorela Cuevas
+### Integrante 1 – Castorela Cuevas Uriel
 
 | **Campo** | **Valor** |
 | --- | --- |
@@ -22,10 +29,10 @@
 | **GPU (si hay)** | AMD Radeon 860M integrada (512 MB dedicados). No hay GPU NVIDIA, así que nvidia-smi no aplica. |
 | **Condiciones (corriente, modo rendimiento, apps cerradas)** | Medido el 2026-10-03, 23:07–23:11 (UTC−6), **en batería** (73 %, descargando), plan de energía **Equilibrado**, VS Code abierto. No cumple lo que pide la guía (laptop conectada, modo rendimiento): conviene repetir `run_all.sh` conectada. |
 
-### Integrante 2 – Marco Espino Carvajal
+### Integrante 2 – Espino Carvajal Marco Moisés
 
 _Pendiente._
 
-### Integrante 3 – Diego Nahum Salinas Gonzales
+### Integrante 3 – Salinas Gonzales Diego Nahúm
 
 _Pendiente._

@@ -1,5 +1,3 @@
-**Portada chingona**
-
 **Práctica 1 – Guía de captura**
 
 Cómputo Paralelo · 6BM1 · ESCOM-IPN
@@ -8,13 +6,13 @@ Plataformas y herramientas para cómputo paralelo · Entrega: jueves 10-sep-2026
 
 | **Equipo (NN)** | **Repositorio** | **Docente en GitHub** |
 | --- | --- | --- |
-| 11 | urielbatizzzzzzzz/Computo-paralelo | RORRO-0 |
+| 11 | urielbatizzzzzzzz/cp-6bm1-equipo11 | RORRO-0 |
 
 | **#** | **Nombre** | **Boleta** | **Usuario GitHub** | **SO / entorno usado** |
 | --- | --- | --- | --- | --- |
 | 1 | Castorela Cuevas Uriel | 2025630469 | urielbatizzzzzzzz | Windows/WSL2 |
-| 2 | Espino Carvajal Marco Moises | 2025630077 | Marcovsky3 | Windows/WSL2 |
-| 3 | Salinas Gonzales DIego Nahum | 202563 | salinasnahum-create | Windows/WSL2 |
+| 2 | Espino Carvajal Marco Moisés | 2025630077 | Marcovsky3 | Windows/WSL2 |
+| 3 | Salinas Gonzales Diego Nahúm |  | salinasnahum-create | Windows/WSL2 |
 
 # Parte A – Entorno
 
@@ -83,7 +81,7 @@ python3 -c "import numpy; numpy.show\_config()" | grep -i -A3 blas
 
 **macOS:** sysctl -n machdep.cpu.brand\_string hw.physicalcpu hw.logicalcpu hw.memsize y sysctl -a | grep -i cache
 
-### Ficha – Integrante 1: Uriel Castorela Cuevas
+### Ficha – Integrante 1: Castorela Cuevas Uriel
 
 | **Campo** | **Valor** |
 | --- | --- |
@@ -99,7 +97,7 @@ python3 -c "import numpy; numpy.show\_config()" | grep -i -A3 blas
 | **GPU (si hay)** | AMD Radeon 860M integrada (512 MB dedicados). No hay GPU NVIDIA, así que nvidia-smi no aplica. |
 | **Condiciones (corriente, modo rendimiento, apps cerradas)** | Medido el 2026-10-03, 23:07–23:11 (UTC−6), **en batería** (73 %, descargando), plan de energía **Equilibrado**, VS Code abierto. No cumple lo que pide la guía (laptop conectada, modo rendimiento): conviene repetir `run_all.sh` conectada. |
 
-### Ficha – Integrante 2: \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_
+### Ficha – Integrante 2: Espino Carvajal Marco Moisés
 
 | **Campo** | **Valor** |
 | --- | --- |
@@ -115,7 +113,7 @@ python3 -c "import numpy; numpy.show\_config()" | grep -i -A3 blas
 | **GPU (si hay)** |  |
 | **Condiciones (corriente, modo rendimiento, apps cerradas)** |  |
 
-### Ficha – Integrante 3: \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_
+### Ficha – Integrante 3: Salinas Gonzales Diego Nahúm
 
 | **Campo** | **Valor** |
 | --- | --- |
@@ -385,8 +383,8 @@ git tag -a practica1 -m "Entrega Práctica 1" && git push --tags
 
 | **#** | **Integrante** | **Problema** | **Solución** |
 | --- | --- | --- | --- |
-| 1 | Uriel Castorela | `lstopo --no-graphics` se quedaba colgado en WSL2 (Ubuntu 24.04 no reconoce la opción e intenta abrir una ventana). | Usar `lstopo-no-graphics --of console`. |
-| 2 | Uriel Castorela | Con `-std=c11`, `gcc -O3 -march=native` no generaba `vfmadd` (en modo ISO C se desactiva la fusión multiplicación-suma, `-ffp-contract=off`). | Compilar sin `-std=c11`, como en la guía (modo GNU por defecto); ya aparecen `vfmadd231sd`/`vfmadd132sd`. |
+| 1 | Castorela Cuevas Uriel | `lstopo --no-graphics` se quedaba colgado en WSL2 (Ubuntu 24.04 no reconoce la opción e intenta abrir una ventana). | Usar `lstopo-no-graphics --of console`. |
+| 2 | Castorela Cuevas Uriel | Con `-std=c11`, `gcc -O3 -march=native` no generaba `vfmadd` (en modo ISO C se desactiva la fusión multiplicación-suma, `-ffp-contract=off`). | Compilar sin `-std=c11`, como en la guía (modo GNU por defecto); ya aparecen `vfmadd231sd`/`vfmadd132sd`. |
 | 3 |  |  |  |
 
 ### Uso de IA

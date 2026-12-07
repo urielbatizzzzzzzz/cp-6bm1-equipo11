@@ -41,7 +41,12 @@ detected*: vienen de los relojes de Windows y Linux, no del código, y se pueden
 
 ## 4. Abrir el visor
 
-Hay dos formas. La segunda es la que hay que usar en la exposición.
+**En línea, sin instalar nada:** https://urielbatizzzzzzzz.github.io/cp-6bm1-equipo11/ (se abre igual en
+el celular). Se actualiza solo cada vez que cambia `proyecto/visor/` en main. Es como el doble clic:
+funciona todo menos la pestaña **9. En vivo**, salvo que `./build/en_vivo` esté corriendo en esa misma
+computadora.
+
+En la laptop hay dos formas. La segunda es la que hay que usar en la exposición.
 
 ### 4.1 Con doble clic (sin nada corriendo)
 

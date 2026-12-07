@@ -100,7 +100,8 @@ Guía completa (red, celular, exposición y capturas para el reporte):
 ./build/en_vivo    # sirve el visor en http://localhost:8077 y corre la librería en vivo
 ```
 
-`visor/index.html` también se abre con doble clic (sin servidor ni internet); ya trae datos
+En línea (también en el celular): **https://urielbatizzzzzzzz.github.io/cp-6bm1-equipo11/**,
+publicado desde `visor/` con GitHub Actions. `visor/index.html` también se abre con doble clic (sin servidor ni internet); ya trae datos
 medidos. Diez pestañas, en lenguaje sencillo, para computadora y celular:
 
 1. **¿Qué es multiplicar?** Una 4×4 que se toca casilla por casilla, y una simulación de caché

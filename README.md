@@ -9,6 +9,7 @@
 ## Contenido
 
 - [proyecto/](proyecto/README.md): proyecto final, **La multiplicación de matrices como núcleo del Deep Learning**: librería en C++ (OpenMP + bloques de caché, GPU T4 simulada) y una red neuronal entrenada con ella.
+- **Visor en línea:** https://urielbatizzzzzzzz.github.io/cp-6bm1-equipo11/ (computadora o celular).
 - [documentos/COMO_CORRERLO.md](documentos/COMO_CORRERLO.md): cómo compilarlo, abrir el visor interactivo (también en vivo y desde el celular), recorrerlo en la exposición, y las capturas con su contexto para el reporte.
 
 ## Fichas técnicas

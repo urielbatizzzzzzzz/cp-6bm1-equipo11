@@ -37,12 +37,15 @@ proyecto/
 ├── apps/
 │   ├── red_neuronal.hpp     # la red (capas, adelante/atrás) y los dígitos sintéticos
 │   ├── red_neuronal.cpp     # entrena una red 784-512-256-10: la multiplicación como núcleo
-│   ├── visor.cpp            # corre todo y escribe visor/datos.js para verlo en el navegador
+│   ├── visor.cpp            # corre todo y escribe visor/datos.js y visor/pesos.js
+│   ├── en_vivo.cpp          # servidor web mínimo: el visor en vivo (sockets POSIX + SSE)
+│   ├── sistema.hpp          # CPU, corriente y base64 (lo comparten visor y en_vivo)
 │   ├── demo.cpp             # verificación, capa densa, ingenuo vs optimizado, GPU simulada
 │   └── benchmark.cpp        # barrido tamaños × hilos -> resultados.csv
 ├── visor/
-│   ├── index.html           # el visor: una sola página, sin internet ni dependencias
-│   └── datos.js             # generado por ./build/visor (incluido para abrirlo sin compilar)
+│   ├── index.html, estilo.css, js/   # el visor: sin internet ni dependencias
+│   ├── datos.js             # mediciones, generado por ./build/visor
+│   └── pesos.js             # la red entrenada (8 bits), generado por ./build/visor
 ├── tests/
 │   ├── test_matriz.cpp      # pruebas de corrección (ctest)
 │   └── referencia_ingenua.hpp
@@ -78,7 +81,8 @@ Linux: `cmake -B ~/build-matriz && cmake --build ~/build-matriz`.
 ```bash
 ctest --test-dir build           # pruebas (78 verificaciones)
 ./build/red_neuronal             # entrena la red neuronal y muestra dónde se va el tiempo (~10 s)
-./build/visor                    # mide todo y escribe visor/datos.js (~1–2 min)
+./build/visor                    # mide todo y escribe visor/datos.js y pesos.js (~1–2 min)
+./build/en_vivo                  # visor en vivo en http://localhost:8077 (Ctrl+C para salir)
 ./build/demo                     # verificación, capa densa, ingenuo vs optimizado (~30 s)
 ./build/benchmark                # barrido -> resultados.csv y resultados_gpu_simulada.csv (~1 min)
 python3 scripts/graficar_resultados.py   # -> graficas.png (requiere ~/cp-env con pandas y matplotlib)
@@ -88,24 +92,34 @@ python3 scripts/graficar_resultados.py   # -> graficas.png (requiere ~/cp-env co
 
 ## Verlo funcionar: el visor
 
-`./build/visor` corre las mediciones y la red, y escribe `visor/datos.js`. Después basta con
-abrir `visor/index.html` en cualquier navegador (doble clic; no necesita internet ni
-servidor). Ya viene un `datos.js` medido, así que el visor se puede abrir sin compilar.
-Muestra, con datos reales de la última corrida:
+Guía completa (red, celular, exposición y capturas para el reporte):
+[documentos/COMO_CORRERLO.md](../documentos/COMO_CORRERLO.md).
 
-- **Los hilos trabajando**: la matriz resultado de 1024×1024 llenándose bloque por bloque,
-  con 1 hilo contra los que elijas, a la misma escala de tiempo, y un diagrama de Gantt de
-  qué bloque calculó cada hilo y cuándo (traza de `multiplicar_con_traza`).
-- **¿Cuánto más rápido?**: ingenuo contra MatrizCPU y la curva de speedup por hilos.
-- **La red aprende**: pérdida y exactitud por época, dígitos con la predicción de la red,
-  matriz de confusión, lo que aprendieron las neuronas de la primera capa y en qué se va
-  el tiempo de cada época.
-- **Un caso de videojuego**: una dona 3D que gira; todas las posiciones de todos los
-  cuadros salen de **una sola** multiplicación V(640×4)·R(4×360).
-- **La GPU T4 simulada** (estimaciones) y casos de uso reales.
+```bash
+./build/visor      # mide todo y escribe visor/datos.js y visor/pesos.js (~1-2 min)
+./build/en_vivo    # sirve el visor en http://localhost:8077 y corre la librería en vivo
+```
 
-Si se mide con la laptop en batería, el visor lo indica: conviene repetir `./build/visor`
-conectada a la corriente antes de presentar.
+`visor/index.html` también se abre con doble clic (sin servidor ni internet); ya trae datos
+medidos. Diez pestañas, en lenguaje sencillo, para computadora y celular:
+
+1. **¿Qué es multiplicar?** Una 4×4 que se toca casilla por casilla, y una simulación de caché
+   («escritorio» contra «almacén»): mismas cuentas, 528 contra 64 viajes a la RAM.
+2. **Hilos trabajando.** Traza real (`multiplicar_con_traza`): qué hilo calculó cada bloque y cuándo.
+3. **Pruébalo tú.** El mismo algoritmo por bloques en Web Workers, en el dispositivo de quien mira,
+   pintando cada bloque cuando termina; compara 1 contra N empleados y contra el método normal.
+4. **¿Cuánto más rápido?** Ingenuo contra MatrizCPU y aceleración por hilos.
+5. **La red aprende.** Pérdida, exactitud, confusión y lo que aprendió cada neurona.
+6. **Dibuja un dígito.** La red entrenada en C++ (pesos exportados en 8 bits a `pesos.js`) lee lo
+   que dibujas con 3 multiplicaciones de matrices, en tiempo real.
+7. **Videojuegos 3D.** Una dona que se gira con el dedo: V(N×4)·R(4×4) en cada cuadro.
+8. **Tarjeta gráfica** T4 simulada (estimaciones).
+9. **En vivo** (requiere `./build/en_vivo`): uso de cada núcleo y GFLOPS por vuelta, entrenamiento de
+   la red paso a paso y grabación de una traza nueva, transmitidos con Server-Sent Events.
+10. **Dónde se usa.**
+
+Tiene un **modo presentación** (letra grande, guion por pestaña, flechas ← →) y explicaciones
+de los términos técnicos al tocarlos. Si se mide con la laptop en batería, el visor lo indica.
 
 ## La red neuronal: la multiplicación como núcleo
 

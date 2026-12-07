@@ -213,6 +213,9 @@ public:
     }
 
     const Matriz& pesos(int capa) const { return *capas[capa].pesos; }
+    const Matriz& bias(int capa) const { return *capas[capa].bias; }
+    bool usa_relu(int capa) const { return capas[capa].relu; }
+    int num_capas() const { return static_cast<int>(capas.size()); }
 
     double tiempo_multiplicando_s = 0.0;
     int multiplicaciones = 0;

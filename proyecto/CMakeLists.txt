@@ -40,6 +40,12 @@ target_link_libraries(red_neuronal PRIVATE matriz_paralela)
 add_executable(visor apps/visor.cpp)
 target_link_libraries(visor PRIVATE matriz_paralela)
 
+# Modo en vivo: servidor web mínimo (sockets POSIX) que corre la librería cuando el
+# visor lo pide y le transmite el avance. Sólo Linux/WSL/macOS.
+find_package(Threads REQUIRED)
+add_executable(en_vivo apps/en_vivo.cpp)
+target_link_libraries(en_vivo PRIVATE matriz_paralela Threads::Threads)
+
 enable_testing()
 add_executable(test_matriz tests/test_matriz.cpp)
 target_link_libraries(test_matriz PRIVATE matriz_paralela)

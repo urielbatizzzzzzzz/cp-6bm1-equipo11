@@ -1,7 +1,7 @@
 // visor.cpp — Corre los experimentos del proyecto y exporta todo para el visor web.
 //
-// Uso (desde proyecto/):   ./build/visor            -> escribe visor/datos.js
-//                          ./build/visor otra/ruta  -> escribe otra/ruta/datos.js
+// Uso (desde proyecto/):   ./build/visor            -> escribe visor/datos.js y visor/pesos.js
+//                          ./build/visor otra/ruta  -> los escribe en otra/ruta/
 // Luego se abre visor/index.html en cualquier navegador (no necesita servidor ni internet).
 //
 // Todo lo que exporta es MEDIDO en esta máquina, salvo la GPU T4, que es SIMULADA
@@ -19,6 +19,7 @@
 #include <omp.h>
 
 #include "red_neuronal.hpp"
+#include "sistema.hpp"
 #include "../tests/referencia_ingenua.hpp"
 
 using namespace red;
@@ -54,18 +55,6 @@ private:
     bool primero = true;
 };
 
-static std::string modelo_cpu() {
-    std::ifstream cpuinfo("/proc/cpuinfo");
-    std::string linea;
-    while (std::getline(cpuinfo, linea)) {
-        if (linea.rfind("model name", 0) == 0) {
-            const auto pos = linea.find(':');
-            if (pos != std::string::npos) return linea.substr(pos + 2);
-        }
-    }
-    return "desconocido";
-}
-
 static std::unique_ptr<Matriz> aleatoria(int filas, int columnas, std::uint32_t semilla,
                                          ComputeTarget t = ComputeTarget::CPU) {
     auto m = MatrizFactory::crear(filas, columnas, t);
@@ -73,18 +62,45 @@ static std::unique_ptr<Matriz> aleatoria(int filas, int columnas, std::uint32_t 
     return m;
 }
 
-// ¿Conectada a la corriente? En WSL2 se pregunta a Windows; fuera de WSL queda "desconocida".
-static std::string corriente() {
-    FILE* p = popen("powershell.exe -NoProfile -Command \"(Get-CimInstance Win32_Battery).BatteryStatus\" 2>/dev/null", "r");
-    if (!p) return "desconocida";
-    char buf[32] = {0};
-    const bool leido = std::fgets(buf, sizeof(buf), p) != nullptr;
-    pclose(p);
-    if (!leido) return "desconocida";
-    const int estado = std::atoi(buf);
-    if (estado == 2) return "conectada";
-    if (estado == 1) return "en batería";
-    return "desconocida";
+// Exporta la red entrenada a pesos.js para "Dibuja un dígito": el navegador hace
+// las mismas 3 multiplicaciones que la red para adivinar lo que dibujas.
+// Los pesos van como enteros de 8 bits (uno por byte, con una escala por capa) y
+// en base64: ~0.7 MB en vez de ~6 MB de texto; la exactitud casi no cambia.
+static void exportar_pesos(const RedNeuronal& redn, const std::string& ruta, double exactitud, const char* fecha) {
+    FILE* f = std::fopen(ruta.c_str(), "w");
+    if (!f) { std::fprintf(stderr, "No se pudo escribir %s\n", ruta.c_str()); return; }
+    std::fputs("// Generado por ./build/visor: la red entrenada (pesos cuantizados a 8 bits). No editar a mano.\nwindow.PESOS = ", f);
+    Json j(f);
+    j.abrir_objeto();
+    j.texto("fecha", fecha);
+    j.numero("exactitud_prueba", exactitud, 2);
+    j.abrir_lista("capas");
+    for (int c = 0; c < redn.num_capas(); ++c) {
+        const Matriz& w = redn.pesos(c);
+        const std::vector<float>& datos = w.get_datos();
+        float maximo = 1e-12f;
+        for (float v : datos) maximo = std::max(maximo, std::fabs(v));
+        const float escala = maximo / 127.0f;
+        std::vector<unsigned char> bytes(datos.size());
+        for (std::size_t i = 0; i < datos.size(); ++i) {
+            const long q = std::lround(std::clamp(datos[i] / escala, -127.0f, 127.0f));
+            bytes[i] = static_cast<unsigned char>(static_cast<signed char>(q));
+        }
+        j.abrir_objeto();
+        j.entero("entradas", w.get_filas());
+        j.entero("salidas", w.get_columnas());
+        j.booleano("relu", redn.usa_relu(c));
+        j.numero("escala", escala, 10);
+        j.texto("w", base64(bytes.data(), bytes.size()));  // fila por fila: entradas × salidas
+        j.abrir_lista("b");
+        for (float v : redn.bias(c).get_datos()) j.numero(nullptr, v, 6);
+        j.cerrar_lista();
+        j.cerrar_objeto();
+    }
+    j.cerrar_lista();
+    j.cerrar_objeto();
+    std::fputs(";\n", f);
+    std::fclose(f);
 }
 
 static void progreso(const char* texto) { std::printf("  %s\n", texto); std::fflush(stdout); }
@@ -104,11 +120,12 @@ int main(int argc, char** argv) {
     Json j(f);
     j.abrir_objeto();
 
+    char fecha[32];
+    const std::time_t ahora = std::time(nullptr);
+    std::strftime(fecha, sizeof(fecha), "%Y-%m-%d %H:%M", std::localtime(&ahora));
+
     // ---------------------------------------------------------------- máquina
     {
-        char fecha[32];
-        const std::time_t ahora = std::time(nullptr);
-        std::strftime(fecha, sizeof(fecha), "%Y-%m-%d %H:%M", std::localtime(&ahora));
         j.abrir_objeto("maquina");
         j.texto("cpu", modelo_cpu());
         j.entero("hilos", max_hilos);
@@ -279,7 +296,9 @@ int main(int argc, char** argv) {
 
         // Matriz de confusión y ejemplos con su predicción.
         std::vector<std::vector<int>> confusion(kClases, std::vector<int>(kClases, 0));
-        j.numero("exactitud_final", evaluar(redn, prueba, &confusion), 2);
+        const double exactitud_final = evaluar(redn, prueba, &confusion);
+        j.numero("exactitud_final", exactitud_final, 2);
+        exportar_pesos(redn, carpeta + "/pesos.js", exactitud_final, fecha);
         j.abrir_lista("confusion");
         for (const auto& fila : confusion) {
             j.abrir_lista();
@@ -435,6 +454,6 @@ int main(int argc, char** argv) {
     j.cerrar_objeto();
     std::fputs(";\n", f);
     std::fclose(f);
-    std::printf("Listo -> %s. Abre visor/index.html en el navegador.\n", ruta.c_str());
+    std::printf("Listo -> %s y %s/pesos.js. Abre visor/index.html en el navegador.\n", ruta.c_str(), carpeta.c_str());
     return 0;
 }

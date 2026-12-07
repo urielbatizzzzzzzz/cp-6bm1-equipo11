@@ -196,8 +196,8 @@ que hace dos cosas:
    - Transferencias = (A + B + C) en bytes / 12 GB/s.
 
 Sirve para razonar cuándo vale la pena una GPU (las transferencias por PCIe pesan más en n
-chico), no para presumir cifras: los números reales salen del notebook de la Práctica 1 en
-Colab. Cuando haya una GPU, una `MatrizCUDA` reemplaza a `MatrizGPU` en `MatrizFactory` y el
+chico), no para presumir cifras: los números reales hay que medirlos en una GPU real (por ejemplo en
+Colab). Cuando haya una GPU, una `MatrizCUDA` reemplaza a `MatrizGPU` en `MatrizFactory` y el
 código cliente no cambia.
 
 ## Fórmulas usadas

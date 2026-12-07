@@ -6,10 +6,6 @@
 *.a
 *.so
 *.s
-practicas/*/src/matmul_00
-practicas/*/src/matmul_02
-practicas/*/src/matmul_03
-practicas/*/src/hello_omp
 
 # Entorno virtual de Python
 cp-env/

@@ -10,7 +10,7 @@
 //
 // Los tiempos que reporta benchmark() son ESTIMADOS (BenchmarkResult::simulado
 // = true), nunca mediciones. Sirven para razonar cuándo convendría una GPU; para
-// cifras reales hay que correr el notebook de la práctica en Colab.
+// cifras reales hay que medir en una GPU real (por ejemplo, la T4 de Colab).
 //
 // Cuando exista una GPU, una clase MatrizCUDA reemplaza a ésta en MatrizFactory
 // y el código cliente no cambia.

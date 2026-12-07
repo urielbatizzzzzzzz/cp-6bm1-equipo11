@@ -9,7 +9,7 @@
 ## Contenido
 
 - [practicas/](practicas/README.md): prácticas del curso (cómo compilar y ejecutar cada una).
-- [proyecto/](proyecto/README.md): proyecto final, multiplicación de matrices paralela en C++ (OpenMP + bloques de caché, con GPU T4 simulada).
+- [proyecto/](proyecto/README.md): proyecto final, **La multiplicación de matrices como núcleo del Deep Learning**: librería en C++ (OpenMP + bloques de caché, GPU T4 simulada) y una red neuronal entrenada con ella.
 
 ## Fichas técnicas
 

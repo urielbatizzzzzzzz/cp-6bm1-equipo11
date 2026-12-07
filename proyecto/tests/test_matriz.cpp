@@ -1,6 +1,8 @@
 // test_matriz.cpp — Pruebas de corrección (sin dependencias externas).
 // Cada CHECK falla en voz alta y el programa termina con código != 0 si algo
 // falló, así ctest lo marca como error.
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <functional>
 #include <stdexcept>
@@ -186,6 +188,64 @@ int main() {
         MatrizUtils::inicializar_secuencial(*a);  // 1 2 / 3 4
         CHECK(a->sumar_elementos() == 10.0);
         CHECK(a->norma_frobenius() > 5.4772 && a->norma_frobenius() < 5.4773);  // sqrt(30)
+    });
+
+    prueba("utilidades de red neuronal: transponer, bias, sumar columnas, actualizar", [] {
+        auto a = MatrizFactory::crear(2, 3);
+        MatrizUtils::inicializar_secuencial(*a);  // 1 2 3 / 4 5 6
+        auto t = MatrizFactory::crear(3, 2);
+        MatrizUtils::transponer(*a, *t);
+        CHECK(t->get(0, 1) == 4.0f && t->get(2, 0) == 3.0f && t->get(2, 1) == 6.0f);
+        auto mal = MatrizFactory::crear(2, 3);
+        CHECK(lanza<std::invalid_argument>([&] { MatrizUtils::transponer(*a, *mal); }));
+
+        auto bias = MatrizFactory::crear(1, 3);
+        MatrizUtils::inicializar_secuencial(*bias);  // 1 2 3
+        MatrizUtils::sumar_vector_fila(*a, *bias);   // 2 4 6 / 5 7 9
+        CHECK(a->get(0, 0) == 2.0f && a->get(1, 2) == 9.0f);
+
+        auto columnas = MatrizFactory::crear(1, 3);
+        MatrizUtils::sumar_columnas(*a, *columnas);  // 7 11 15
+        CHECK(columnas->get(0, 0) == 7.0f && columnas->get(0, 2) == 15.0f);
+
+        MatrizUtils::escalar_y_sumar(*a, -0.5f, *a);  // a·0.5
+        CHECK(a->get(1, 2) == 4.5f);
+        MatrizUtils::aplicar(*a, [](float v) { return v > 2.0f ? v : 0.0f; });  // ReLU desplazada
+        CHECK(a->get(0, 0) == 0.0f && a->get(0, 2) == 3.0f);
+        MatrizUtils::combinar(*a, *a, [](float x, float y) { return x + y; });
+        CHECK(a->get(0, 2) == 6.0f);
+    });
+
+    prueba("gradiente de una capa densa = diferencias finitas (la retropropagación es multiplicar)", [] {
+        // L = suma((X·W)²)/2  ->  dL/dW = Xᵀ·(X·W). Se compara contra diferencias finitas.
+        auto x = MatrizFactory::crear(5, 4);
+        auto w = MatrizFactory::crear(4, 3);
+        MatrizUtils::inicializar_aleatorio(*x, 3);
+        MatrizUtils::inicializar_aleatorio(*w, 4);
+        auto perdida = [&](const Matriz& pesos) {
+            auto z = *x * pesos;
+            double suma = 0.0;
+            for (float v : z->get_datos()) suma += 0.5 * v * v;
+            return suma;
+        };
+        auto xt = MatrizFactory::crear(4, 5);
+        MatrizUtils::transponer(*x, *xt);
+        auto gradiente = *xt * *(*x * *w);
+        const float h = 1e-2f;
+        bool coincide = true;
+        for (int i = 0; i < 4; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                const float original = w->get(i, j);
+                w->set(i, j, original + h);
+                const double mas = perdida(*w);
+                w->set(i, j, original - h);
+                const double menos = perdida(*w);
+                w->set(i, j, original);
+                const double numerico = (mas - menos) / (2.0 * h);
+                coincide = coincide && std::fabs(numerico - gradiente->get(i, j)) < 1e-2 * std::max(1.0, std::fabs(numerico));
+            }
+        }
+        CHECK(coincide);
     });
 
     std::printf("\n%d verificaciones, %d fallas\n", verificaciones, fallas);

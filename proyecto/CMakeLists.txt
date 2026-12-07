@@ -32,6 +32,10 @@ target_link_libraries(demo PRIVATE matriz_paralela)
 add_executable(benchmark apps/benchmark.cpp)
 target_link_libraries(benchmark PRIVATE matriz_paralela)
 
+# Red neuronal entrenada con la librería: la multiplicación como núcleo del Deep Learning.
+add_executable(red_neuronal apps/red_neuronal.cpp)
+target_link_libraries(red_neuronal PRIVATE matriz_paralela)
+
 enable_testing()
 add_executable(test_matriz tests/test_matriz.cpp)
 target_link_libraries(test_matriz PRIVATE matriz_paralela)

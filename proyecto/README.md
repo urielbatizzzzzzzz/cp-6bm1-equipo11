@@ -1,4 +1,4 @@
-# Multiplicación de matrices paralela (proyecto final)
+# La multiplicación de matrices como núcleo del Deep Learning (proyecto final)
 
 **Equipo 11** — Castorela Cuevas Uriel, Espino Carvajal Marco Moisés, Salinas Gonzales Diego Nahúm  
 ESCOM-IPN · Cómputo Paralelo
@@ -6,9 +6,13 @@ ESCOM-IPN · Cómputo Paralelo
 ## Qué hace y por qué
 
 Una red neuronal es, en el fondo, una cadena de multiplicaciones de matrices: cada capa
-multiplica sus entradas por una tabla de pesos. Si esa operación se hace más rápida, casi
-toda la IA se vuelve más rápida. Este proyecto es una pequeña librería en C++ que multiplica
-matrices de `float` en la CPU mucho más rápido que el triple ciclo de libro.
+multiplica sus entradas por una tabla de pesos, y aprender (retropropagación) son más
+multiplicaciones. Si esa operación se hace más rápida, casi toda la IA se vuelve más rápida.
+
+Este proyecto es una pequeña librería en C++ que multiplica matrices de `float` en la CPU
+mucho más rápido que el triple ciclo de libro, y lo demuestra **entrenando una red neuronal
+de verdad** con ella (`./build/red_neuronal`): el 99.7 % de las operaciones del
+entrenamiento resultan ser multiplicaciones de matrices.
 
 Usa dos ideas:
 
@@ -29,8 +33,9 @@ proyecto/
 │   ├── matriz_cpu.hpp       # MatrizCPU: OpenMP + bloques (el backend real)
 │   ├── matriz_gpu.hpp       # MatrizGPU: GPU SIMULADA (NVIDIA T4)
 │   ├── matriz_factory.hpp   # MatrizFactory::crear(filas, columnas, CPU | GPU | AUTO)
-│   └── matriz_utils.hpp     # inicializar, validar, imprimir
+│   └── matriz_utils.hpp     # inicializar, validar, imprimir, transponer, bias, ReLU, actualizar
 ├── apps/
+│   ├── red_neuronal.cpp     # entrena una red 784-512-256-10: la multiplicación como núcleo
 │   ├── demo.cpp             # verificación, capa densa, ingenuo vs optimizado, GPU simulada
 │   └── benchmark.cpp        # barrido tamaños × hilos -> resultados.csv
 ├── tests/
@@ -66,13 +71,60 @@ Linux: `cmake -B ~/build-matriz && cmake --build ~/build-matriz`.
 ## Correr
 
 ```bash
-ctest --test-dir build           # pruebas (65 verificaciones)
-./build/demo                     # demostración completa (~30 s)
+ctest --test-dir build           # pruebas (73 verificaciones)
+./build/red_neuronal             # entrena la red neuronal y muestra dónde se va el tiempo (~10 s)
+./build/demo                     # verificación, capa densa, ingenuo vs optimizado (~30 s)
 ./build/benchmark                # barrido -> resultados.csv y resultados_gpu_simulada.csv (~1 min)
 python3 scripts/graficar_resultados.py   # -> graficas.png (requiere ~/cp-env con pandas y matplotlib)
 ```
 
 `./build/benchmark carpeta 10` guarda los CSV en `carpeta` y usa 10 repeticiones en vez de 5.
+
+## La red neuronal: la multiplicación como núcleo
+
+`./build/red_neuronal` entrena con descenso de gradiente un perceptrón multicapa
+
+```
+entrada 784 -> 512 (ReLU) -> 256 (ReLU) -> 10 (softmax)      535 818 parámetros
+```
+
+usando sólo `MatrizFactory`, `Matriz` y `MatrizUtils`. Cada paso de entrenamiento (un
+lote de 256 ejemplos) hace **8 multiplicaciones de matrices**:
+
+| Fase | Operación | Multiplicaciones |
+|---|---|---|
+| Hacia adelante | Z = X·W en cada capa | 3 |
+| Hacia atrás | dW = Xᵀ·dZ en cada capa | 3 |
+| Hacia atrás | dX = dZ·Wᵀ para pasar el error a la capa anterior | 2 |
+
+Los datos son **sintéticos con la forma de MNIST** (784 valores por ejemplo, 10 clases):
+cada clase tiene un prototipo aleatorio y cada ejemplo es su prototipo más ruido gaussiano.
+No se descarga nada y todo es reproducible con semillas fijas.
+
+Resultados (mismas condiciones que abajo: en batería; varían ±40 % entre corridas):
+
+| | Resultado |
+|---|---|
+| Exactitud en prueba | 11.4 % (azar) → 84.5 % en 8 épocas (100 % en entrenamiento: memoriza) |
+| Operaciones que son multiplicaciones | **99.7 %** (616 MFLOP contra ~1.7 MFLOP por paso) |
+| Tiempo que es multiplicar | 56–70 % de cada época, a 57–78 GFLOPS |
+| Una época con MatrizCPU | 0.47–0.77 s |
+| Una época con el método ingenuo | ~51–54 s (estimado con 2 pasos medidos): **67–115× más lento** |
+| Multiplicaciones de una época en la T4 simulada | ~28 ms (kernel) contra 300–660 ms en la CPU |
+
+Lo que muestra:
+
+- **La multiplicación es el núcleo**: casi todo el cálculo de entrenar una red es
+  multiplicar matrices. Acelerarla es lo que convierte ~7 minutos (ingenuo) en ~5 segundos.
+- **Ley de Amdahl**: aunque sólo el 0.3 % de las operaciones no son multiplicaciones, se
+  llevan ~30–45 % del tiempo, porque son operaciones baratas que leen y escriben mucha
+  memoria (bias, ReLU, transpuestas, actualizar 535 818 pesos). Una vez que la
+  multiplicación es rápida, el resto se vuelve el cuello de botella; por eso las librerías
+  reales "fusionan" esas operaciones con la multiplicación.
+- **Las multiplicaciones delgadas rinden poco**: (256×256)·(256×10) sólo tiene 4 bloques de
+  salida para 16 hilos. Además, entre llamadas los hilos de OpenMP se duermen y despertarlos
+  en WSL2 cuesta: con `OMP_WAIT_POLICY=ACTIVE ./build/red_neuronal` (hilos esperando
+  despiertos) esa multiplicación bajó de 1.3 ms a 0.13 ms.
 
 ## Resultados reales
 
@@ -107,8 +159,10 @@ siempre lee filas contiguas y bloques que caben en caché.
   hilos 9–16 son el segundo hilo (SMT) de los mismos 8 núcleos: comparten las unidades de
   cálculo.
 - **n = 256 con 16 hilos es más lento que con 1.** n = 256 tiene sólo 4×4 = 16 bloques de
-  64×64: uno por hilo. Si Windows le quita la CPU a uno solo de los 16 hilos (VS Code, el
-  propio WSL2), todos esperan a ese bloque. Con matrices chicas conviene usar menos hilos.
+  64×64: uno por hilo. Con 16 hilos WSL2 ocupa los 16 núcleos virtuales; si Windows le quita
+  uno solo (VS Code, el propio sistema), todos esperan a ese bloque. Con 8 hilos sobran
+  núcleos libres y no pasa. (Se descartó que fuera el costo de despertar hilos: con
+  `OMP_WAIT_POLICY=ACTIVE` sigue igual.) Con matrices chicas conviene usar menos hilos.
 - Pico teórico en `float`: 8 núcleos × 2.0 GHz × 32 FLOP/ciclo = 512 GFLOPS; MatrizCPU llega
   a ~100 GFLOPS (~20 %). Lo que falta lo cubren librerías BLAS con microkernels escritos a
   mano, que quedan fuera del alcance (no usamos intrínsecos AVX).
@@ -170,3 +224,6 @@ código cliente no cambia.
   `transferencia_ms`) y `Matriz` tiene `nombre_backend()`.
 - Dentro de cada bloque se acumula en un arreglo local de 64×64 y se recorre en orden k-i-j:
   con eso MatrizCPU pasó de ~60 a ~100 GFLOPS con 16 hilos, sin intrínsecos.
+- Se agregó `apps/red_neuronal.cpp` (entrenamiento completo de una red) y, en
+  `MatrizUtils`, las operaciones que la rodean: `transponer`, `sumar_vector_fila`,
+  `sumar_columnas`, `escalar_y_sumar`, `aplicar` y `combinar`.

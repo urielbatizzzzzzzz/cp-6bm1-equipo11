@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visor — La multiplicación de matrices como núcleo del Deep Learning</title>
+<style>
+  :root {
+    color-scheme: light;
+    --fondo: #f6f6f4;
+    --superficie: #ffffff;
+    --borde: #e3e3e0;
+    --texto: #191919;
+    --texto-2: #666666;
+    --rejilla: #ececec;
+    --vacio: #ececec;
+    --acento: #257de0;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+    --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+    --bien: #0aac23; --mal: #dc3c3d;
+    --seq-0: #f3f8fe; --seq-1: #0e3d7e;
+    --div-neg: #1b64be; --div-mid: #efefef; --div-pos: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --fondo: #111111; --superficie: #191919; --borde: #2e2e2e;
+      --texto: #efefef; --texto-2: #9c9c9c; --rejilla: #2a2a2a; --vacio: #262626;
+      --acento: #338ced;
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+      --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+      --seq-0: #1d2633; --seq-1: #84b9f3;
+      --div-neg: #519ced; --div-mid: #383838; --div-pos: #eb6263;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--fondo); color: var(--texto); }
+  header { padding: 40px 24px 20px; max-width: 1180px; margin: 0 auto; }
+  header h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--texto-2); }
+  nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--fondo) 92%, transparent);
+        backdrop-filter: blur(6px); border-bottom: 1px solid var(--borde); }
+  nav div { max-width: 1180px; margin: 0 auto; padding: 8px 24px; display: flex; gap: 18px; flex-wrap: wrap; }
+  nav a { color: var(--texto-2); text-decoration: none; font-size: 14px; }
+  nav a:hover { color: var(--texto); }
+  main { max-width: 1180px; margin: 0 auto; padding: 0 24px 60px; }
+  section { margin-top: 36px; }
+  h2 { font-size: 22px; margin: 0 0 4px; }
+  h3 { font-size: 15px; margin: 0 0 8px; }
+  .lead { color: var(--texto-2); margin: 0 0 16px; max-width: 820px; }
+  .tarjeta { background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; padding: 18px; }
+  .rejilla { display: grid; gap: 16px; }
+  .r2 { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  .r3 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .r4 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .kpi .valor { font-size: 34px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.1; }
+  .kpi .etiqueta { color: var(--texto-2); font-size: 13px; margin-top: 4px; }
+  .nota { color: var(--texto-2); font-size: 13px; margin: 10px 0 0; }
+  .controles { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  button, select { font: inherit; font-size: 14px; color: var(--texto); background: var(--superficie);
+                   border: 1px solid var(--borde); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button.primario { background: var(--acento); border-color: var(--acento); color: #fff; }
+  .reloj { font-variant-numeric: tabular-nums; color: var(--texto-2); font-size: 14px; }
+  .lado { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .lado > div { max-width: 440px; width: 100%; justify-self: center; }
+  .lado canvas { width: 100%; aspect-ratio: 1; display: block; }
+  .rotulo { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
+  .rotulo span:last-child { color: var(--texto-2); font-variant-numeric: tabular-nums; }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--texto-2); margin-top: 10px; }
+  .leyenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; }
+  .grafica svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .grafica text { fill: var(--texto-2); font-size: 11px; }
+  #tooltip { position: fixed; pointer-events: none; z-index: 10; background: var(--superficie); color: var(--texto);
+             border: 1px solid var(--borde); border-radius: 6px; padding: 6px 9px; font-size: 12px;
+             box-shadow: 0 4px 14px rgba(0,0,0,.12); display: none; white-space: nowrap; }
+  #tooltip b { font-weight: 600; }
+  .digitos { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+  .digito { text-align: center; font-size: 12px; }
+  .digito canvas { width: 100%; image-rendering: pixelated; border-radius: 4px; border: 2px solid transparent; display: block; }
+  .digito.bien canvas { border-color: var(--bien); }
+  .digito.mal canvas { border-color: var(--mal); }
+  .neuronas { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 6px; }
+  .neuronas canvas { width: 100%; image-rendering: pixelated; border-radius: 4px; display: block; }
+  table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 4px 10px; text-align: right; border-bottom: 1px solid var(--borde); }
+  th:first-child, td:first-child { text-align: left; }
+  details { margin-top: 10px; font-size: 13px; color: var(--texto-2); }
+  details summary { cursor: pointer; }
+  .barra { height: 28px; display: flex; border-radius: 6px; overflow: hidden; gap: 2px; margin: 6px 0 2px; }
+  .barra div { display: flex; align-items: center; padding: 0 8px; font-size: 12px; color: #fff; white-space: nowrap; }
+  .casos { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+  .casos .tarjeta h3 { margin-bottom: 4px; }
+  .casos .tarjeta p { margin: 0; color: var(--texto-2); font-size: 14px; }
+  .etiqueta-sim { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .04em; padding: 1px 6px;
+                  border-radius: 4px; border: 1px solid var(--s2); color: var(--texto); margin-left: 6px; }
+  #sin-datos { display: none; }
+  @media (max-width: 640px) { .r2 { grid-template-columns: 1fr; } .lado { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>La multiplicación de matrices como núcleo del Deep Learning</h1>
+  <p>Equipo 11 · Castorela Cuevas Uriel, Espino Carvajal Marco Moisés, Salinas Gonzales Diego Nahúm · Cómputo Paralelo, ESCOM-IPN</p>
+  <p id="maquina" class="nota"></p>
+</header>
+<nav><div>
+  <a href="#hilos">Hilos trabajando</a>
+  <a href="#rapidez">¿Cuánto más rápido?</a>
+  <a href="#red">La red aprende</a>
+  <a href="#tresd">Caso: gráficos 3D</a>
+  <a href="#gpu">GPU simulada</a>
+  <a href="#casos">Dónde se usa</a>
+</div></nav>
+
+<main>
+  <section id="sin-datos" class="tarjeta">
+    <h2>Faltan los datos</h2>
+    <p>Este visor lee <code>visor/datos.js</code>, que genera el programa con mediciones reales. Desde la carpeta <code>proyecto/</code>:</p>
+    <pre>cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
+./build/visor</pre>
+    <p>y vuelve a abrir esta página.</p>
+  </section>
+
+  <section id="resumen"><div class="rejilla r4" id="kpis"></div></section>
+
+  <!-- ===================================================== 1 -->
+  <section id="hilos">
+    <h2>Mira a los hilos trabajar</h2>
+    <p class="lead">Una multiplicación real de dos matrices de 1024×1024, partida en bloques de 64×64. Cada cuadro es
+      un bloque del resultado y se pinta del color del hilo que lo calculó, en el momento en que lo hizo
+      (traza grabada por el programa). Los dos lados usan la misma escala de tiempo.</p>
+    <div class="tarjeta">
+      <div class="controles">
+        <button class="primario" id="btn-hilos">▶ Reproducir</button>
+        <label>Comparar contra: <select id="sel-corrida"></select></label>
+        <span class="reloj" id="reloj-hilos"></span>
+      </div>
+      <div class="lado">
+        <div><div class="rotulo"><span id="rot-a"></span><span id="t-a"></span></div><canvas id="cv-a"></canvas></div>
+        <div><div class="rotulo"><span id="rot-b"></span><span id="t-b"></span></div><canvas id="cv-b"></canvas></div>
+      </div>
+      <h3 style="margin-top:18px">Línea de tiempo por hilo <span class="nota" id="gantt-nota"></span></h3>
+      <canvas id="cv-gantt" style="width:100%;display:block"></canvas>
+      <div class="leyenda" id="leyenda-hilos"></div>
+      <p class="nota">Ningún bloque lo calculan dos hilos: cada hilo es dueño de su pedazo del resultado, por eso no hay
+        condiciones de carrera y el resultado es idéntico en cada corrida. Los hilos 8–15 usan los mismos colores con rayas.</p>
+    </div>
+  </section>
+
+  <!-- ===================================================== 2 -->
+  <section id="rapidez">
+    <h2>¿Cuánto más rápido?</h2>
+    <p class="lead">Primero contra el método "de libro" (un solo hilo, recorre la matriz B por columnas) y después
+      qué tanto ayuda cada hilo extra.</p>
+    <div class="rejilla r2">
+      <div class="tarjeta grafica"><h3>Tiempo por multiplicación (escala logarítmica)</h3><div id="g-ingenuo"></div>
+        <details><summary>Ver tabla</summary><div id="t-ingenuo"></div></details></div>
+      <div class="tarjeta grafica"><h3>Veces más rápido que con 1 hilo</h3><div id="g-speedup"></div>
+        <details><summary>Ver tabla</summary><div id="t-escalamiento"></div></details></div>
+    </div>
+    <p class="nota" id="nota-rapidez"></p>
+  </section>
+
+  <!-- ===================================================== 3 -->
+  <section id="red">
+    <h2>La red neuronal aprende a leer dígitos</h2>
+    <p class="lead" id="red-lead"></p>
+    <div class="rejilla r2">
+      <div class="tarjeta grafica">
+        <div class="controles"><button class="primario" id="btn-red">▶ Repetir el entrenamiento</button>
+          <span class="reloj" id="reloj-red"></span></div>
+        <h3>Error (pérdida) en cada paso</h3><div id="g-perdida"></div>
+      </div>
+      <div class="tarjeta grafica"><h3>Exactitud por época</h3><div id="g-exactitud"></div></div>
+    </div>
+    <div class="rejilla r2" style="margin-top:16px">
+      <div class="tarjeta">
+        <h3>¿Dónde se va el tiempo de entrenar?</h3>
+        <div id="desglose"></div>
+      </div>
+      <div class="tarjeta">
+        <h3>Predicciones sobre dígitos que la red nunca vio</h3>
+        <div class="digitos" id="digitos"></div>
+        <p class="nota">Borde verde ✓: acertó · borde rojo ✗: se equivocó. Debajo: lo que predijo y con cuánta confianza.</p>
+      </div>
+    </div>
+    <div class="rejilla r2" style="margin-top:16px">
+      <div class="tarjeta"><h3>Matriz de confusión (real → predicho)</h3><canvas id="cv-confusion" style="width:100%;max-width:420px;display:block"></canvas>
+        <p class="nota">La diagonal son los aciertos; fuera de ella, con qué dígito confunde a cuál (p. ej. 8 con 6 o 9: les falta sólo un segmento).</p></div>
+      <div class="tarjeta"><h3>Lo que aprendió cada neurona de la primera capa</h3><div class="neuronas" id="neuronas"></div>
+        <p class="nota">Cada imagen es cuánto cambió una columna de la matriz de pesos W₁ (784 valores = 28×28) durante el
+          entrenamiento: las 24 neuronas que más cambiaron. Rojo: píxeles que aprendió a buscar; azul: píxeles que aprendió a
+          evitar. Se distinguen trazos de los segmentos: nadie se los enseñó, salieron de multiplicar matrices.</p></div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 4 -->
+  <section id="tresd">
+    <h2>Caso práctico: gráficos 3D (videojuegos)</h2>
+    <p class="lead" id="tresd-lead"></p>
+    <div class="rejilla r2">
+      <div class="tarjeta"><canvas id="cv-toro" style="width:100%;aspect-ratio:4/3;display:block"></canvas></div>
+      <div class="tarjeta">
+        <h3>Cómo funciona</h3>
+        <p>Cada vértice es una fila <code>(x, y, z, 1)</code> de la matriz <b>V</b>. Cada cuadro de la animación tiene
+          una matriz de rotación de 4×4. Pegando las de todos los cuadros lado a lado en <b>R</b>, una sola
+          multiplicación <b>V·R</b> da la posición de cada vértice en cada cuadro.</p>
+        <div id="tresd-numeros"></div>
+        <p class="nota">Es lo mismo que hace la tarjeta gráfica de un videojuego en cada cuadro, para millones de vértices.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 5 -->
+  <section id="gpu">
+    <h2>¿Y con una tarjeta gráfica? <span class="etiqueta-sim">SIMULADO</span></h2>
+    <p class="lead">Nadie del equipo tiene GPU NVIDIA, así que el backend <code>ComputeTarget::GPU</code> ejecuta el
+      algoritmo de una GPU en la CPU (el resultado es real) y <b>estima</b> el tiempo que tardaría una NVIDIA T4 (la de
+      Colab) con un modelo de rendimiento. Las barras rayadas son estimaciones, no mediciones.</p>
+    <div class="tarjeta grafica"><h3>CPU medida contra T4 estimada (escala logarítmica)</h3><div id="g-gpu"></div>
+      <details><summary>Ver tabla</summary><div id="t-gpu"></div></details>
+      <p class="nota">En matrices chicas pesa más copiar los datos a la GPU (PCIe) que calcular; en matrices grandes domina el cálculo
+        y la GPU gana con claridad. En una red neuronal real los datos se quedan en la GPU, por eso importa sobre todo el "kernel".</p></div>
+  </section>
+
+  <!-- ===================================================== 6 -->
+  <section id="casos">
+    <h2>Dónde se usa esta misma operación</h2>
+    <p class="lead">Los dos primeros casos los acabas de ver funcionando con nuestra librería. Los demás usan exactamente la misma operación.</p>
+    <div class="casos">
+      <div class="tarjeta"><h3>Reconocer imágenes</h3><p>Leer dígitos (códigos postales, cheques, placas), desbloquear el celular con la cara: cada capa de la red es una multiplicación como la de arriba.</p></div>
+      <div class="tarjeta"><h3>Videojuegos y animación</h3><p>Mover, rotar y proyectar cada vértice de cada modelo 3D, decenas de veces por segundo.</p></div>
+      <div class="tarjeta"><h3>Traductores y chatbots</h3><p>Los modelos de lenguaje comparan cada palabra con todas las demás ("atención"): Q·Kᵀ y luego ·V, tres multiplicaciones de matrices por capa.</p></div>
+      <div class="tarjeta"><h3>Recomendaciones</h3><p>Netflix o Spotify representan usuarios y películas como filas de números; usuario·películaᵀ da qué tanto te podría gustar cada una.</p></div>
+      <div class="tarjeta"><h3>Finanzas</h3><p>El riesgo de un portafolio sale de multiplicar los pesos de las inversiones por la matriz de covarianza de sus rendimientos.</p></div>
+      <div class="tarjeta"><h3>Ingeniería y ciencia</h3><p>Simular estructuras, clima o circuitos lleva a sistemas de ecuaciones enormes que se resuelven con estas mismas operaciones.</p></div>
+    </div>
+  </section>
+</main>
+<div id="tooltip"></div>
+
+<script src="datos.js"></script>
+<script>
+"use strict";
+const D = window.DATOS;
+const $ = (id) => document.getElementById(id);
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const SERIES = () => [1,2,3,4,5,6,7,8].map(i => css(`--s${i}`));
+const fmt = (v, d = 2) => Number(v).toLocaleString("es-MX", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtTiempo = (ms) => ms >= 1000 ? `${fmt(ms / 1000, 2)} s` : ms >= 1 ? `${fmt(ms, ms >= 100 ? 0 : 1)} ms` : `${fmt(ms * 1000, 0)} µs`;
+
+if (!D) {
+  $("sin-datos").style.display = "block";
+  for (const s of document.querySelectorAll("section:not(#sin-datos)")) s.style.display = "none";
+  throw new Error("Sin datos: ejecutar ./build/visor");
+}
+
+// --------------------------------------------------------------- tooltip
+const tip = $("tooltip");
+function mostrarTip(e, html) { tip.innerHTML = html; tip.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+function ocultarTip() { tip.style.display = "none"; }
+
+// --------------------------------------------------------------- canvas HiDPI
+function prepararCanvas(cv, altoCss) {
+  const dpr = window.devicePixelRatio || 1;
+  const ancho = cv.clientWidth;
+  const alto = altoCss ?? cv.clientHeight;
+  cv.width = Math.round(ancho * dpr); cv.height = Math.round(alto * dpr);
+  if (altoCss) cv.style.height = altoCss + "px";
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, ancho, alto };
+}
+
+// Color del hilo t: 8 tonos categóricos; los hilos 8-15 llevan rayas.
+function colorHilo(t) { return SERIES()[t % 8]; }
+function rellenarHilo(ctx, t, x, y, w, h, alfa = 1) {
+  ctx.globalAlpha = alfa; ctx.fillStyle = colorHilo(t); ctx.fillRect(x, y, w, h);
+  if (t >= 8) {
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 1.5;
+    for (let d = -h; d < w; d += 5) { ctx.beginPath(); ctx.moveTo(x + d, y + h); ctx.lineTo(x + d + h, y); ctx.stroke(); }
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// --------------------------------------------------------------- KPIs y máquina
+(function resumen() {
+  const m = D.maquina;
+  $("maquina").textContent = `Datos medidos el ${m.fecha} en ${m.cpu} (${m.hilos} hilos), laptop ${m.corriente ?? "—"}, backend ${m.backend}. ` +
+    `Todo es medido en esa máquina salvo lo marcado como SIMULADO.`;
+  const n1024 = D.ingenuo_vs_cpu[D.ingenuo_vs_cpu.length - 1];
+  const gfMax = Math.max(...D.escalamiento.map(r => r.gflops));
+  const des = D.red.desglose;
+  const fracOps = des.flops_multiplicar_paso / (des.flops_multiplicar_paso + des.flops_resto_paso);
+  const kpis = [
+    [`${fmt(n1024.ingenuo_s / n1024.cpu_s, 0)}×`, `más rápido que el método ingenuo (matriz de ${n1024.n}×${n1024.n})`],
+    [`${fmt(gfMax, 0)}`, "GFLOPS máximos (miles de millones de operaciones por segundo)"],
+    [`${fmt(100 * fracOps, 1)} %`, "de las operaciones al entrenar la red son multiplicaciones de matrices"],
+    [`${fmt(D.red.exactitud_final, 1)} %`, "de exactitud leyendo dígitos que la red nunca vio"],
+  ];
+  $("kpis").innerHTML = kpis.map(([v, e]) => `<div class="tarjeta kpi"><div class="valor">${v}</div><div class="etiqueta">${e}</div></div>`).join("");
+})();
+
+// --------------------------------------------------------------- 1. hilos
+(function hilos() {
+  const T = D.traza, lado = T.bloques_por_lado;
+  const corridas = T.corridas;
+  const base = corridas[0];                       // 1 hilo
+  let comparada = corridas[corridas.length - 1];  // máximo de hilos
+  const sel = $("sel-corrida");
+  sel.innerHTML = corridas.slice(1).map((c, i) => `<option value="${i + 1}">${c.hilos} hilos</option>`).join("");
+  sel.value = String(corridas.length - 1);
+  const DURACION_MS = 7000;                       // la corrida de 1 hilo dura esto en pantalla
+  const escala = DURACION_MS / base.tiempo_ms;
+  let t0 = null, tReal = Infinity, animando = false;
+
+  function dibujarMatriz(cv, corrida, t) {
+    const { ctx, ancho } = prepararCanvas(cv);
+    const celda = ancho / lado, hueco = 2;
+    ctx.fillStyle = css("--vacio"); ctx.fillRect(0, 0, ancho, ancho);
+    ctx.clearRect(0, 0, ancho, ancho);
+    let hechos = 0;
+    for (const [fb, cb, h, ini, fin] of corrida.eventos) {
+      const x = cb * celda + hueco / 2, y = fb * celda + hueco / 2, w = celda - hueco;
+      if (t >= fin) { rellenarHilo(ctx, h, x, y, w, w); hechos++; }
+      else if (t >= ini) { ctx.fillStyle = css("--vacio"); ctx.fillRect(x, y, w, w);
+        const p = (t - ini) / (fin - ini); rellenarHilo(ctx, h, x, y + w * (1 - p), w, w * p, 0.85); }
+      else { ctx.fillStyle = css("--vacio"); ctx.fillRect(x, y, w, w); }
+    }
+    return hechos;
+  }
+
+  function dibujarGantt(corrida, t) {
+    const cv = $("cv-gantt");
+    const filas = corrida.hilos, altoFila = Math.max(9, Math.min(18, 260 / filas));
+    const margenIzq = 64, margenInf = 22;
+    const { ctx, ancho } = prepararCanvas(cv, filas * altoFila + margenInf + 4);
+    const tMax = base.tiempo_ms, ancho_util = ancho - margenIzq - 8;
+    const xDe = (ms) => margenIzq + (ms / tMax) * ancho_util;
+    ctx.font = "11px system-ui"; ctx.fillStyle = css("--texto-2"); ctx.textBaseline = "middle";
+    for (let h = 0; h < filas; h++) ctx.fillText(`hilo ${h}`, 4, h * altoFila + altoFila / 2);
+    // eje de tiempo
+    ctx.strokeStyle = css("--rejilla"); ctx.lineWidth = 1;
+    const paso = tMax > 200 ? 50 : tMax > 80 ? 20 : tMax > 30 ? 10 : 5;
+    for (let ms = 0; ms <= tMax; ms += paso) {
+      const x = xDe(ms); ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, filas * altoFila); ctx.stroke();
+      ctx.fillText(`${ms} ms`, x - 10, filas * altoFila + 12);
+    }
+    for (const [, , h, ini, fin] of corrida.eventos) {
+      if (ini > t) continue;
+      const x0 = xDe(ini), x1 = xDe(Math.min(fin, t));
+      rellenarHilo(ctx, h, x0, h * altoFila + 2, Math.max(1, x1 - x0 - 1), altoFila - 4);
+    }
+    if (isFinite(t) && t < tMax) {
+      ctx.strokeStyle = css("--texto"); ctx.beginPath(); ctx.moveTo(xDe(t), 0); ctx.lineTo(xDe(t), filas * altoFila); ctx.stroke();
+    }
+    $("gantt-nota").textContent = `(${corrida.hilos} hilos; misma escala que la corrida de 1 hilo)`;
+  }
+
+  function cuadro(ahora) {
+    if (t0 === null) t0 = ahora;
+    tReal = (ahora - t0) / escala;
+    pintar();
+    if (tReal < base.tiempo_ms) requestAnimationFrame(cuadro);
+    else { animando = false; tReal = Infinity; pintar(); $("btn-hilos").textContent = "▶ Reproducir"; }
+  }
+  function pintar() {
+    const ha = dibujarMatriz($("cv-a"), base, tReal);
+    const hb = dibujarMatriz($("cv-b"), comparada, tReal);
+    const total = lado * lado;
+    $("rot-a").textContent = "1 hilo";
+    $("rot-b").textContent = `${comparada.hilos} hilos`;
+    $("t-a").textContent = ha === total ? `listo en ${fmtTiempo(base.tiempo_ms)}` : `${ha}/${total} bloques`;
+    $("t-b").textContent = hb === total ? `listo en ${fmtTiempo(comparada.tiempo_ms)} (${fmt(base.tiempo_ms / comparada.tiempo_ms, 1)}× más rápido)` : `${hb}/${total} bloques`;
+    $("reloj-hilos").textContent = isFinite(tReal) ? `tiempo real transcurrido: ${fmt(tReal, 1)} ms (cámara lenta ×${fmt(escala, 0)})` : "";
+    dibujarGantt(comparada, tReal);
+  }
+  $("btn-hilos").onclick = () => { if (animando) return; animando = true; t0 = null; $("btn-hilos").textContent = "Reproduciendo…"; requestAnimationFrame(cuadro); };
+  sel.onchange = () => { comparada = corridas[Number(sel.value)]; if (!animando) pintar(); };
+  const maxH = Math.max(...corridas.map(c => c.hilos));
+  $("leyenda-hilos").innerHTML = Array.from({ length: maxH }, (_, h) =>
+    `<span><i style="background:${colorHilo(h)};${h >= 8 ? "background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 1.5px,transparent 1.5px 5px)" : ""}"></i>hilo ${h}</span>`).join("");
+  pintar();
+  addEventListener("resize", () => { if (!animando) pintar(); });
+})();
+
+// --------------------------------------------------------------- utilidades SVG
+const NS = "http://www.w3.org/2000/svg";
+function el(nombre, attrs = {}, padre) { const e = document.createElementNS(NS, nombre);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (padre) padre.appendChild(e); return e; }
+function escala(dom, rango, log) {
+  const [d0, d1] = log ? dom.map(Math.log10) : dom;
+  const f = (v) => rango[0] + ((log ? Math.log10(v) : v) - d0) / (d1 - d0) * (rango[1] - rango[0]);
+  return f;
+}
+function ticksLog(min, max) { const t = []; for (let e = Math.floor(Math.log10(min)); e <= Math.ceil(Math.log10(max)); e++) t.push(10 ** e); return t; }
+function ticksLin(min, max, n = 5) { const paso = niceStep((max - min) / n); const t = []; for (let v = Math.ceil(min / paso) * paso; v <= max + 1e-9; v += paso) t.push(+v.toFixed(10)); return t; }
+function niceStep(x) { const e = 10 ** Math.floor(Math.log10(x)); const f = x / e; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * e; }
+const etiquetaLog = (v) => v >= 1000 ? `${v / 1000} s` : v >= 1 ? `${v} ms` : `${v * 1000} µs`;
+
+// Gráfica de líneas con cruz y tooltip. series: [{nombre, color, puntos:[[x,y]], guion}]
+function lineas(cont, { series, xs, xLog = false, yMax, yMin = 0, yEtiqueta, xEtiqueta, fmtY = (v) => fmt(v, 1), fmtX = (v) => v, alto = 260, ticksX }) {
+  const W = 560, H = alto, m = { i: 46, d: 16, a: 12, b: 36 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }); cont.innerHTML = ""; cont.appendChild(svg);
+  const xmin = Math.min(...xs), xmax = Math.max(...xs);
+  const X = escala([xmin, xmax], [m.i, W - m.d], xLog), Y = escala([yMin, yMax], [H - m.b, m.a], false);
+  for (const v of ticksLin(yMin, yMax)) { el("line", { x1: m.i, x2: W - m.d, y1: Y(v), y2: Y(v), stroke: css("--rejilla") }, svg);
+    el("text", { x: m.i - 6, y: Y(v) + 4, "text-anchor": "end" }, svg).textContent = fmtY(v); }
+  for (const v of (ticksX || xs)) el("text", { x: X(v), y: H - m.b + 16, "text-anchor": "middle" }, svg).textContent = fmtX(v);
+  if (xEtiqueta) el("text", { x: (m.i + W - m.d) / 2, y: H - 4, "text-anchor": "middle" }, svg).textContent = xEtiqueta;
+  if (yEtiqueta) el("text", { x: 4, y: 8 }, svg).textContent = yEtiqueta;
+  for (const s of series) {
+    const d = s.puntos.map(([x, y], i) => `${i ? "L" : "M"}${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join("");
+    el("path", { d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-dasharray": s.guion ? "5 4" : "none", "stroke-linejoin": "round" }, svg);
+    if (s.marcas !== false) for (const [x, y] of s.puntos) el("circle", { cx: X(x), cy: Y(y), r: 4, fill: s.color, stroke: css("--superficie"), "stroke-width": 2 }, svg);
+  }
+  // etiquetas directas al final de cada serie (si son <= 4), separadas para que no se encimen
+  if (series.length <= 4) {
+    const marcas = series.map(s => { const [x, y] = s.puntos[s.puntos.length - 1]; return { s, x: X(x), y: Y(y) - 8 }; })
+      .sort((a, b) => a.y - b.y);
+    for (let i = 1; i < marcas.length; i++) if (marcas[i].y - marcas[i - 1].y < 13) marcas[i].y = marcas[i - 1].y + 13;
+    for (const mk of marcas) el("text", { x: mk.x - 4, y: mk.y, "text-anchor": "end", style: `fill:${css("--texto")}` }, svg).textContent = mk.s.nombre;
+  }
+  if (series.length >= 2) { const ley = document.createElement("div"); ley.className = "leyenda";
+    ley.innerHTML = series.map(s => `<span><i style="background:${s.guion ? "transparent;border:1.5px dashed " + s.color : s.color}"></i>${s.nombre}</span>`).join("");
+    cont.appendChild(ley); }
+  const cruz = el("line", { y1: m.a, y2: H - m.b, stroke: css("--texto-2"), "stroke-dasharray": "3 3", visibility: "hidden" }, svg);
+  const zona = el("rect", { x: m.i, y: m.a, width: W - m.i - m.d, height: H - m.a - m.b, fill: "transparent" }, svg);
+  zona.addEventListener("mousemove", (e) => {
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
+    let mejor = xs[0]; for (const x of xs) if (Math.abs(X(x) - px) < Math.abs(X(mejor) - px)) mejor = x;
+    cruz.setAttribute("x1", X(mejor)); cruz.setAttribute("x2", X(mejor)); cruz.setAttribute("visibility", "visible");
+    const filas = series.map(s => { const p = s.puntos.find(q => q[0] === mejor); return p ? `<div><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${s.color};margin-right:5px"></i>${s.nombre}: <b>${fmtY(p[1])}</b></div>` : ""; }).join("");
+    mostrarTip(e, `<div style="margin-bottom:3px">${xEtiqueta || ""} ${fmtX(mejor)}</div>${filas}`);
+  });
+  zona.addEventListener("mouseleave", () => { cruz.setAttribute("visibility", "hidden"); ocultarTip(); });
+  return { svg, X, Y };
+}
+
+// Barras agrupadas en escala log. series: [{nombre, color, valores, rayado}]
+function barras(cont, { categorias, series, fmtV = fmtTiempo, etiquetas, alto = 270, ancho = 560, catEtiqueta = (c) => c }) {
+  const W = ancho, H = alto, m = { i: 52, d: 10, a: 22, b: 30 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }); cont.innerHTML = ""; cont.appendChild(svg);
+  const todos = series.flatMap(s => s.valores);
+  const lo = 10 ** Math.floor(Math.log10(Math.min(...todos))), hi = 10 ** Math.ceil(Math.log10(Math.max(...todos)));
+  const Y = escala([lo, hi], [H - m.b, m.a], true);
+  for (const v of ticksLog(lo, hi)) { el("line", { x1: m.i, x2: W - m.d, y1: Y(v), y2: Y(v), stroke: css("--rejilla") }, svg);
+    el("text", { x: m.i - 6, y: Y(v) + 4, "text-anchor": "end" }, svg).textContent = etiquetaLog(v); }
+  const grupo = (W - m.i - m.d) / categorias.length, anchoB = Math.min(46, (grupo * 0.7) / series.length);
+  const defs = el("defs", {}, svg);
+  series.forEach((s, k) => { if (!s.rayado) return;
+    const p = el("pattern", { id: `ray${k}${cont.id}`, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
+    el("rect", { width: 6, height: 6, fill: s.color }, p); el("line", { x1: 0, y1: 0, x2: 0, y2: 6, stroke: "rgba(255,255,255,.7)", "stroke-width": 2 }, p); });
+  categorias.forEach((c, i) => {
+    const x0 = m.i + i * grupo + (grupo - anchoB * series.length - 2 * (series.length - 1)) / 2;
+    series.forEach((s, k) => {
+      const v = s.valores[i], x = x0 + k * (anchoB + 2), y = Y(v);
+      const b = el("rect", { x, y, width: anchoB, height: H - m.b - y, rx: 3, fill: s.rayado ? `url(#ray${k}${cont.id})` : s.color }, svg);
+      b.addEventListener("mousemove", (e) => mostrarTip(e, `${catEtiqueta(c)} · ${s.nombre}: <b>${fmtV(v)}</b>${s.rayado ? " (estimado)" : ""}`));
+      b.addEventListener("mouseleave", ocultarTip);
+    });
+    el("text", { x: m.i + i * grupo + grupo / 2, y: H - m.b + 16, "text-anchor": "middle" }, svg).textContent = catEtiqueta(c);
+    if (etiquetas) el("text", { x: m.i + i * grupo + grupo / 2, y: m.a - 8, "text-anchor": "middle", style: `fill:${css("--texto")};font-weight:600` }, svg).textContent = etiquetas[i];
+  });
+  const ley = document.createElement("div"); ley.className = "leyenda";
+  ley.innerHTML = series.map(s => `<span><i style="background:${s.color}${s.rayado ? ";background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.7) 0 2px,transparent 2px 6px)" : ""}"></i>${s.nombre}</span>`).join("");
+  cont.appendChild(ley);
+}
+
+function tabla(cont, encabezados, filas) {
+  cont.innerHTML = `<table><tr>${encabezados.map(h => `<th>${h}</th>`).join("")}</tr>${filas.map(f => `<tr>${f.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
+}
+
+// --------------------------------------------------------------- 2. rapidez
+(function rapidez() {
+  const S = SERIES(), iv = D.ingenuo_vs_cpu;
+  barras($("g-ingenuo"), {
+    categorias: iv.map(r => r.n), catEtiqueta: (n) => `n = ${n}`,
+    series: [{ nombre: "Método ingenuo (1 hilo)", color: S[1], valores: iv.map(r => r.ingenuo_s * 1000) },
+             { nombre: `MatrizCPU (${D.maquina.hilos} hilos + bloques)`, color: S[0], valores: iv.map(r => r.cpu_s * 1000) }],
+    etiquetas: iv.map(r => `${fmt(r.ingenuo_s / r.cpu_s, 0)}× más rápido`),
+  });
+  tabla($("t-ingenuo"), ["n", "ingenuo", "MatrizCPU", "mejora", "GFLOPS ingenuo", "GFLOPS MatrizCPU"],
+    iv.map(r => [r.n, fmtTiempo(r.ingenuo_s * 1000), fmtTiempo(r.cpu_s * 1000), `${fmt(r.ingenuo_s / r.cpu_s, 0)}×`, fmt(r.gflops_ingenuo, 2), fmt(r.gflops_cpu, 1)]));
+
+  const E = D.escalamiento, ns = [...new Set(E.map(r => r.n))], hs = [...new Set(E.map(r => r.hilos))];
+  const ySup = Math.max(hs[hs.length - 1], ...E.map(r => r.speedup));
+  lineas($("g-speedup"), {
+    xs: hs, xLog: true, yMax: Math.ceil(ySup / 2) * 2, xEtiqueta: "hilos", fmtY: (v) => `${fmt(v, 1)}×`,
+    series: [...ns.map((n, i) => ({ nombre: `n = ${n}`, color: S[i], puntos: E.filter(r => r.n === n).map(r => [r.hilos, r.speedup]) })),
+             { nombre: "ideal", color: css("--texto-2"), guion: true, marcas: false, puntos: hs.map(h => [h, h]) }],
+  });
+  tabla($("t-escalamiento"), ["n", "hilos", "tiempo", "GFLOPS", "speedup", "eficiencia"],
+    E.map(r => [r.n, r.hilos, fmtTiempo(r.tiempo_ms), fmt(r.gflops, 1), `${fmt(r.speedup, 2)}×`, `${fmt(100 * r.speedup / r.hilos, 0)} %`]));
+  const r8 = E.filter(r => r.hilos === 8 && r.n >= 1024);
+  if (r8.length) $("nota-rapidez").textContent = `Con 8 hilos (uno por núcleo físico) la eficiencia es ~${fmt(100 * r8.reduce((a, r) => a + r.speedup / 8, 0) / r8.length, 0)} %. ` +
+    `Los hilos 9-16 son el segundo hilo de los mismos 8 núcleos (SMT): comparten las unidades de cálculo y aportan menos. ` +
+    `Con matrices chicas (n = 256) hay pocos bloques y repartirlos entre muchos hilos cuesta más de lo que ayuda.`;
+})();
+
+// --------------------------------------------------------------- 3. red neuronal
+(function redNeuronal() {
+  const R = D.red, S = SERIES(), des = R.desglose;
+  $("red-lead").innerHTML = `Una red de ${R.arquitectura} (${R.parametros.toLocaleString("es-MX")} números ajustables) se entrena
+    con ${R.ejemplos_entrenamiento.toLocaleString("es-MX")} imágenes de 28×28 de dígitos sintéticos (dibujados con 7 segmentos, con
+    posición, grosor y ruido al azar). Cada paso de entrenamiento son <b>8 multiplicaciones de matrices</b>: 3 para predecir y 5 para
+    corregir los pesos (retropropagación). Todo con nuestra librería.`;
+
+  const pasosPorEpoca = R.perdida_paso.length / R.epocas.length;
+  const perdidaMax = Math.ceil(Math.max(...R.perdida_paso) * 2) / 2;
+  const epocas = R.epocas.map(e => e.epoca);
+  function pintarRed(hasta) {
+    const puntos = R.perdida_paso.slice(0, hasta).map((p, i) => [(i + 1) / pasosPorEpoca, p]);
+    lineas($("g-perdida"), { xs: epocas.concat([0]).sort((a, b) => a - b), ticksX: [0, ...epocas], yMax: perdidaMax, xEtiqueta: "época",
+      fmtY: (v) => fmt(v, 2), fmtX: (v) => v, alto: 230,
+      series: [{ nombre: "pérdida", color: S[0], marcas: false, puntos: puntos.length ? puntos : [[0, R.perdida_paso[0]]] }] });
+    const epHechas = Math.floor(hasta / pasosPorEpoca);
+    const ent = [[0, R.exactitud_inicial], ...R.epocas.slice(0, epHechas).map(e => [e.epoca, e.exactitud_entrenamiento])];
+    const pru = [[0, R.exactitud_inicial], ...R.epocas.slice(0, epHechas).map(e => [e.epoca, e.exactitud_prueba])];
+    lineas($("g-exactitud"), { xs: [0, ...epocas], yMax: 100, xEtiqueta: "época", fmtY: (v) => `${fmt(v, 0)} %`, alto: 230,
+      series: [{ nombre: "entrenamiento", color: S[0], puntos: ent }, { nombre: "prueba (nunca vistas)", color: S[1], puntos: pru }] });
+    $("reloj-red").textContent = hasta < R.perdida_paso.length ? `paso ${hasta} de ${R.perdida_paso.length}` :
+      `${R.perdida_paso.length} pasos · ${R.perdida_paso.length * 8} multiplicaciones de matrices`;
+  }
+  pintarRed(R.perdida_paso.length);
+  let animando = false;
+  $("btn-red").onclick = () => { if (animando) return; animando = true; let k = 0;
+    const tic = () => { k = Math.min(R.perdida_paso.length, k + 4); pintarRed(k);
+      if (k < R.perdida_paso.length) setTimeout(tic, 30); else animando = false; }; tic(); };
+
+  // desglose de tiempo y operaciones
+  const fracT = des.multiplicar_s / des.epoca_s;
+  const fracO = des.flops_multiplicar_paso / (des.flops_multiplicar_paso + des.flops_resto_paso);
+  const barra = (frac, txtA, txtB) => `<div class="barra"><div style="flex:${frac};background:${S[0]}">${txtA}</div><div style="flex:${1 - frac};background:${S[1]}">${txtB}</div></div>`;
+  $("desglose").innerHTML = `
+    <div class="nota" style="margin:0">De las <b>operaciones</b> de un paso:</div>
+    ${barra(fracO, `multiplicar ${fmt(100 * fracO, 1)} %`, "")}
+    <div class="nota" style="margin:10px 0 0">Del <b>tiempo</b> de una época (${fmtTiempo(des.epoca_s * 1000)}):</div>
+    ${barra(fracT, `multiplicar ${fmt(100 * fracT, 0)} %`, `resto ${fmt(100 * (1 - fracT), 0)} %`)}
+    <div class="leyenda"><span><i style="background:${S[0]}"></i>multiplicar matrices</span><span><i style="background:${S[1]}"></i>bias, ReLU, softmax, transponer, actualizar pesos</span></div>
+    <p style="margin:14px 0 0">Una época con el método ingenuo tardaría <b>~${fmtTiempo(des.epoca_ingenua_estimada_s * 1000)}</b>;
+      con MatrizCPU, <b>${fmtTiempo(des.epoca_s * 1000)}</b>: <b>${fmt(des.epoca_ingenua_estimada_s / des.epoca_s, 0)}× más rápido</b>.</p>
+    <p class="nota">Ley de Amdahl: aunque sólo el ${fmt(100 * (1 - fracO), 1)} % de las operaciones no son multiplicaciones, se llevan
+      el ${fmt(100 * (1 - fracT), 0)} % del tiempo (leen y escriben mucha memoria por cada operación). Con la multiplicación ya rápida,
+      eso se vuelve el siguiente cuello de botella.</p>`;
+
+  // dígitos de prueba
+  const oscuro = matchMedia("(prefers-color-scheme: dark)").matches;
+  $("digitos").innerHTML = "";
+  for (const mtr of R.muestras) {
+    const div = document.createElement("div"); const ok = mtr.etiqueta === mtr.prediccion;
+    div.className = `digito ${ok ? "bien" : "mal"}`;
+    const cv = document.createElement("canvas"); cv.width = 28; cv.height = 28;
+    const img = cv.getContext("2d").createImageData(28, 28);
+    mtr.pixeles.forEach((v, i) => { const g = oscuro ? v : 255 - v; img.data.set([g, g, g, 255], i * 4); });
+    cv.getContext("2d").putImageData(img, 0, 0);
+    div.appendChild(cv);
+    div.insertAdjacentHTML("beforeend", `<div>${ok ? "✓" : "✗"} <b>${mtr.prediccion}</b> · ${fmt(100 * mtr.confianza, 0)} %</div>`);
+    div.title = `real: ${mtr.etiqueta} · predicho: ${mtr.prediccion}`;
+    $("digitos").appendChild(div);
+  }
+
+  // matriz de confusión
+  (function confusion() {
+    const cv = $("cv-confusion"), C = R.confusion, k = C.length;
+    const { ctx, ancho } = prepararCanvas(cv, Math.min(420, cv.clientWidth) + 0);
+    const m = 26, celda = (Math.min(ancho, 420) - m) / k;
+    const c0 = css("--seq-0"), c1 = css("--seq-1");
+    const mezcla = (t) => { const a = parseInt(c0.slice(1), 16), b = parseInt(c1.slice(1), 16);
+      const ch = (s) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); return `rgb(${ch(16)},${ch(8)},${ch(0)})`; };
+    ctx.font = "11px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (let i = 0; i < k; i++) {
+      const total = C[i].reduce((a, b) => a + b, 0);
+      ctx.fillStyle = css("--texto-2"); ctx.fillText(i, m / 2, m + i * celda + celda / 2); ctx.fillText(i, m + i * celda + celda / 2, m / 2);
+      for (let j = 0; j < k; j++) {
+        const t = total ? C[i][j] / total : 0;
+        ctx.fillStyle = mezcla(Math.sqrt(t)); ctx.fillRect(m + j * celda + 1, m + i * celda + 1, celda - 2, celda - 2);
+        if (C[i][j]) { ctx.fillStyle = Math.sqrt(t) > 0.55 ? css("--superficie") : css("--texto"); ctx.fillText(C[i][j], m + j * celda + celda / 2, m + i * celda + celda / 2); }
+      }
+    }
+    cv.onmousemove = (e) => { const r = cv.getBoundingClientRect(); const j = Math.floor((e.clientX - r.left - m) / celda), i = Math.floor((e.clientY - r.top - m) / celda);
+      if (i >= 0 && j >= 0 && i < k && j < k) mostrarTip(e, `real <b>${i}</b> → predicho <b>${j}</b>: ${C[i][j]} imágenes`); else ocultarTip(); };
+    cv.onmouseleave = ocultarTip;
+  })();
+
+  // neuronas de la primera capa
+  const neg = css("--div-neg"), mid = css("--div-mid"), pos = css("--div-pos");
+  const rgb = (h) => [16, 8, 0].map(s => (parseInt(h.slice(1), 16) >> s) & 255);
+  const [N, M, P] = [rgb(neg), rgb(mid), rgb(pos)];
+  $("neuronas").innerHTML = "";
+  for (const w of R.neuronas_capa1) {
+    const cv = document.createElement("canvas"); cv.width = 28; cv.height = 28;
+    const img = cv.getContext("2d").createImageData(28, 28);
+    w.forEach((v, i) => { const t = Math.min(1, Math.abs(v) / 127), o = v < 0 ? N : P;
+      img.data.set([0, 1, 2].map(c => Math.round(M[c] * (1 - t) + o[c] * t)).concat(255), i * 4); });
+    cv.getContext("2d").putImageData(img, 0, 0);
+    $("neuronas").appendChild(cv);
+  }
+})();
+
+// --------------------------------------------------------------- 4. 3D
+(function tresd() {
+  const T = D.tresd, cv = $("cv-toro");
+  $("tresd-lead").innerHTML = `Una dona (toro) de ${T.vertices} vértices girando. Las ${T.cuadros} posiciones de cada vértice
+    se calcularon con <b>una sola multiplicación</b> (${T.vertices}×4)·(4×${4 * T.cuadros}) de nuestra librería, en
+    <b>${fmtTiempo(T.tiempo_ms)}</b>.`;
+  const G = T.grande;
+  const porCuadro60 = G.vertices_por_segundo / 60;
+  $("tresd-numeros").innerHTML = `<div class="rejilla r2" style="gap:10px;margin:12px 0">
+      <div class="kpi"><div class="valor">${fmt(G.vertices_por_segundo / 1e6, 0)} M</div><div class="etiqueta">vértices transformados por segundo (${G.vertices.toLocaleString("es-MX")} vértices × ${G.cuadros} cuadros en ${fmtTiempo(G.tiempo_ms)})</div></div>
+      <div class="kpi"><div class="valor">${fmt(porCuadro60 / 1e6, 1)} M</div><div class="etiqueta">vértices por cuadro alcanzaría a mover a 60 cuadros por segundo</div></div></div>`;
+  let cuadro = 0;
+  function dibujar() {
+    const { ctx, ancho, alto } = prepararCanvas(cv);
+    const pos = T.posiciones[cuadro], U = T.vueltas_u, V = T.vueltas_v;
+    const f = Math.min(ancho, alto) * 0.95, cx = ancho / 2, cy = alto / 2;
+    const proy = (i) => { const x = pos[3 * i], y = pos[3 * i + 1], z = pos[3 * i + 2] + 3.4; return [cx + f * x / z, cy - f * y / z, z]; };
+    const P = Array.from({ length: T.vertices }, (_, i) => proy(i));
+    const aristas = [];
+    for (let u = 0; u < U; u++) for (let v = 0; v < V; v++) {
+      const a = u * V + v, b = ((u + 1) % U) * V + v, c = u * V + (v + 1) % V;
+      aristas.push([a, b], [a, c]);
+    }
+    aristas.sort((p, q) => (P[q[0]][2] + P[q[1]][2]) - (P[p[0]][2] + P[p[1]][2]));  // de atrás hacia adelante
+    const zMin = 2.0, zMax = 4.8, col = css("--acento");
+    ctx.lineWidth = 1.2; ctx.strokeStyle = col;
+    for (const [a, b] of aristas) {
+      const z = (P[a][2] + P[b][2]) / 2;
+      ctx.globalAlpha = 0.15 + 0.85 * (1 - (z - zMin) / (zMax - zMin));
+      ctx.beginPath(); ctx.moveTo(P[a][0], P[a][1]); ctx.lineTo(P[b][0], P[b][1]); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.fillStyle = css("--texto-2"); ctx.font = "12px system-ui";
+    ctx.fillText(`cuadro ${cuadro + 1}/${T.cuadros}`, 10, alto - 10);
+    cuadro = (cuadro + 1) % T.cuadros;
+  }
+  setInterval(dibujar, 40);
+})();
+
+// --------------------------------------------------------------- 5. GPU
+(function gpu() {
+  const S = SERIES(), G = D.gpu;
+  barras($("g-gpu"), {
+    categorias: G.map(r => r.n), catEtiqueta: (n) => `n = ${n}`,
+    series: [{ nombre: `CPU medida (${D.maquina.hilos} hilos)`, color: S[0], valores: G.map(r => r.cpu_ms) },
+             { nombre: "T4 total estimado (kernel + copias PCIe)", color: S[1], valores: G.map(r => r.gpu_total_ms), rayado: true },
+             { nombre: "T4 sólo kernel estimado", color: S[2], valores: G.map(r => r.gpu_kernel_ms), rayado: true }],
+    etiquetas: G.map(r => `${fmt(r.cpu_ms / r.gpu_total_ms, 1)}× (estimado)`), ancho: 1080, alto: 300,
+  });
+  tabla($("t-gpu"), ["n", "CPU medida", "T4 total (estimado)", "T4 kernel (estimado)", "copias PCIe (estimado)", "CPU / T4 total"],
+    G.map(r => [r.n, fmtTiempo(r.cpu_ms), fmtTiempo(r.gpu_total_ms), fmtTiempo(r.gpu_kernel_ms), fmtTiempo(r.gpu_pcie_ms), `${fmt(r.cpu_ms / r.gpu_total_ms, 1)}×`]));
+})();
+</script>
+</body>
+</html>

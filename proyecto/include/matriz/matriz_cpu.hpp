@@ -10,6 +10,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include <omp.h>
 
@@ -27,6 +28,22 @@ public:
     std::string nombre_backend() const override { return "CPU (OpenMP + bloques)"; }
 
     std::unique_ptr<Matriz> multiplicar(const Matriz& otra) override {
+        return multiplicar_interno(otra, nullptr);
+    }
+
+    // Misma multiplicación, registrando qué hilo calculó cada bloque y cuándo.
+    std::unique_ptr<Matriz> multiplicar_con_traza(const Matriz& otra,
+                                                  std::vector<EventoBloque>& traza) override {
+        validar_compatible(otra);
+        const int bloques_filas = (filas + BLOCK_SIZE - 1) / BLOCK_SIZE;
+        const int bloques_columnas = (otra.get_columnas() + BLOCK_SIZE - 1) / BLOCK_SIZE;
+        traza.assign(static_cast<std::size_t>(bloques_filas) * bloques_columnas, EventoBloque{});
+        return multiplicar_interno(otra, traza.data());
+    }
+
+private:
+    // La multiplicación optimizada. `eventos` es nullptr salvo cuando se pide traza.
+    std::unique_ptr<Matriz> multiplicar_interno(const Matriz& otra, EventoBloque* eventos) {
         validar_compatible(otra);
 
         const int m = filas;                 // filas de A y de C
@@ -34,6 +51,11 @@ public:
         const int n = otra.get_columnas();   // columnas de B y de C
 
         auto resultado = std::make_unique<MatrizCPU>(m, n);
+
+        // Traza (opcional): cada bloque escribe en SU casilla del arreglo, así que
+        // registrar no introduce condiciones de carrera.
+        const int bloques_columnas = (n + BLOCK_SIZE - 1) / BLOCK_SIZE;
+        const double t0 = omp_get_wtime();
 
         // Se toman los vectores crudos UNA sola vez, fuera de los ciclos. Dentro del
         // ciclo caliente se indexa directo: llamar get()/set() por elemento pasaría
@@ -60,6 +82,7 @@ public:
                 const int i_fin = std::min(ii + BLOCK_SIZE, m);
                 const int j_fin = std::min(jj + BLOCK_SIZE, n);
                 const int ancho = j_fin - jj;
+                const double inicio_bloque = eventos ? omp_get_wtime() - t0 : 0.0;
 
                 // Acumulador local del bloque de C (64×64 floats = 16 KiB, cabe en
                 // L1). Es privado del hilo y el compilador sabe que no se traslapa
@@ -105,11 +128,18 @@ public:
                     std::copy(bloque_c[i - ii], bloque_c[i - ii] + ancho,
                               c + static_cast<std::size_t>(i) * n + jj);
                 }
+
+                if (eventos) {
+                    const int fb = ii / BLOCK_SIZE, cb = jj / BLOCK_SIZE;
+                    eventos[static_cast<std::size_t>(fb) * bloques_columnas + cb] =
+                        EventoBloque{fb, cb, omp_get_thread_num(), inicio_bloque, omp_get_wtime() - t0};
+                }
             }
         }
         return resultado;
     }
 
+public:
     BenchmarkResult benchmark(const Matriz& otra, int iteraciones = 3) override {
         if (iteraciones < 1) {
             throw std::invalid_argument("benchmark: iteraciones debe ser >= 1 (se recibió " +
@@ -121,7 +151,10 @@ public:
         // sin tocar, caché vacía, hilos de OpenMP sin crear) y distorsionaría el promedio.
         multiplicar(otra);
 
-        using reloj = std::chrono::high_resolution_clock;
+        // steady_clock y NO high_resolution_clock: en Linux (y en WSL2) éste último es el
+        // reloj del sistema, que se ajusta con saltos y puede ir hacia atrás; se llegaron
+        // a medir tiempos negativos. steady_clock es monótono: sólo avanza.
+        using reloj = std::chrono::steady_clock;
         double total_s = 0.0;
         for (int r = 0; r < iteraciones; ++r) {
             const auto inicio = reloj::now();

@@ -248,6 +248,31 @@ int main() {
         CHECK(coincide);
     });
 
+    prueba("traza: un evento por bloque y mismo resultado que multiplicar()", [] {
+        auto a = MatrizFactory::crear(200, 150);
+        auto b = MatrizFactory::crear(150, 130);
+        MatrizUtils::inicializar_aleatorio(*a, 1);
+        MatrizUtils::inicializar_aleatorio(*b, 2);
+        std::vector<EventoBloque> traza;
+        auto con_traza = a->multiplicar_con_traza(*b, traza);
+        CHECK(con_traza->get_datos() == a->multiplicar(*b)->get_datos());
+        CHECK(traza.size() == 4u * 3u);  // ceil(200/64) × ceil(130/64)
+        bool coherente = true;
+        std::vector<int> vistos(traza.size(), 0);
+        for (const auto& e : traza) {
+            coherente = coherente && e.trabajador >= 0 && e.inicio_s >= 0.0 && e.fin_s >= e.inicio_s &&
+                        e.fila_bloque >= 0 && e.fila_bloque < 4 && e.columna_bloque >= 0 && e.columna_bloque < 3;
+            if (coherente) ++vistos[e.fila_bloque * 3 + e.columna_bloque];
+        }
+        CHECK(coherente);
+        CHECK(std::all_of(vistos.begin(), vistos.end(), [](int v) { return v == 1; }));
+        // Un backend sin traza (la GPU simulada) multiplica igual y deja la traza vacía.
+        auto a_gpu = MatrizFactory::crear(200, 150, ComputeTarget::GPU);
+        MatrizUtils::inicializar_aleatorio(*a_gpu, 1);
+        auto r_gpu = a_gpu->multiplicar_con_traza(*b, traza);
+        CHECK(traza.empty() && MatrizUtils::validar_resultado(*con_traza, *r_gpu));
+    });
+
     std::printf("\n%d verificaciones, %d fallas\n", verificaciones, fallas);
     return fallas == 0 ? 0 : 1;
 }

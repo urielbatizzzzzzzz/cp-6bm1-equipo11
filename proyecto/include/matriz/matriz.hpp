@@ -42,6 +42,17 @@ struct BenchmarkResult {
     }
 };
 
+// Observabilidad: qué "trabajador" calculó cada bloque de la matriz resultado y
+// cuándo. Permite VER el paralelismo (el visor anima estos eventos). Los tiempos
+// son segundos desde que empezó la multiplicación.
+struct EventoBloque {
+    int fila_bloque;     // índice del bloque (no del elemento)
+    int columna_bloque;
+    int trabajador;      // hilo de la CPU (o bloque de hilos de la GPU simulada)
+    double inicio_s;
+    double fin_s;
+};
+
 class MatrizUtils;  // necesita escribir en `datos` directamente (inicializaciones)
 
 class Matriz {
@@ -60,6 +71,14 @@ public:
     virtual std::unique_ptr<Matriz> multiplicar(const Matriz& otra) = 0;
     virtual BenchmarkResult benchmark(const Matriz& otra, int iteraciones = 3) = 0;
     virtual std::string nombre_backend() const = 0;
+
+    // Igual que multiplicar(), pero además llena `traza` con un evento por bloque
+    // de salida. Un backend sin traza sólo multiplica y deja `traza` vacía.
+    virtual std::unique_ptr<Matriz> multiplicar_con_traza(const Matriz& otra,
+                                                          std::vector<EventoBloque>& traza) {
+        traza.clear();
+        return multiplicar(otra);
+    }
 
     // ---- Acceso a elementos (con validación de rango) ----
     float get(int i, int j) const {

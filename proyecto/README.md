@@ -35,9 +35,14 @@ proyecto/
 │   ├── matriz_factory.hpp   # MatrizFactory::crear(filas, columnas, CPU | GPU | AUTO)
 │   └── matriz_utils.hpp     # inicializar, validar, imprimir, transponer, bias, ReLU, actualizar
 ├── apps/
+│   ├── red_neuronal.hpp     # la red (capas, adelante/atrás) y los dígitos sintéticos
 │   ├── red_neuronal.cpp     # entrena una red 784-512-256-10: la multiplicación como núcleo
+│   ├── visor.cpp            # corre todo y escribe visor/datos.js para verlo en el navegador
 │   ├── demo.cpp             # verificación, capa densa, ingenuo vs optimizado, GPU simulada
 │   └── benchmark.cpp        # barrido tamaños × hilos -> resultados.csv
+├── visor/
+│   ├── index.html           # el visor: una sola página, sin internet ni dependencias
+│   └── datos.js             # generado por ./build/visor (incluido para abrirlo sin compilar)
 ├── tests/
 │   ├── test_matriz.cpp      # pruebas de corrección (ctest)
 │   └── referencia_ingenua.hpp
@@ -71,14 +76,36 @@ Linux: `cmake -B ~/build-matriz && cmake --build ~/build-matriz`.
 ## Correr
 
 ```bash
-ctest --test-dir build           # pruebas (73 verificaciones)
+ctest --test-dir build           # pruebas (78 verificaciones)
 ./build/red_neuronal             # entrena la red neuronal y muestra dónde se va el tiempo (~10 s)
+./build/visor                    # mide todo y escribe visor/datos.js (~1–2 min)
 ./build/demo                     # verificación, capa densa, ingenuo vs optimizado (~30 s)
 ./build/benchmark                # barrido -> resultados.csv y resultados_gpu_simulada.csv (~1 min)
 python3 scripts/graficar_resultados.py   # -> graficas.png (requiere ~/cp-env con pandas y matplotlib)
 ```
 
 `./build/benchmark carpeta 10` guarda los CSV en `carpeta` y usa 10 repeticiones en vez de 5.
+
+## Verlo funcionar: el visor
+
+`./build/visor` corre las mediciones y la red, y escribe `visor/datos.js`. Después basta con
+abrir `visor/index.html` en cualquier navegador (doble clic; no necesita internet ni
+servidor). Ya viene un `datos.js` medido, así que el visor se puede abrir sin compilar.
+Muestra, con datos reales de la última corrida:
+
+- **Los hilos trabajando**: la matriz resultado de 1024×1024 llenándose bloque por bloque,
+  con 1 hilo contra los que elijas, a la misma escala de tiempo, y un diagrama de Gantt de
+  qué bloque calculó cada hilo y cuándo (traza de `multiplicar_con_traza`).
+- **¿Cuánto más rápido?**: ingenuo contra MatrizCPU y la curva de speedup por hilos.
+- **La red aprende**: pérdida y exactitud por época, dígitos con la predicción de la red,
+  matriz de confusión, lo que aprendieron las neuronas de la primera capa y en qué se va
+  el tiempo de cada época.
+- **Un caso de videojuego**: una dona 3D que gira; todas las posiciones de todos los
+  cuadros salen de **una sola** multiplicación V(640×4)·R(4×360).
+- **La GPU T4 simulada** (estimaciones) y casos de uso reales.
+
+Si se mide con la laptop en batería, el visor lo indica: conviene repetir `./build/visor`
+conectada a la corriente antes de presentar.
 
 ## La red neuronal: la multiplicación como núcleo
 
@@ -97,27 +124,27 @@ lote de 256 ejemplos) hace **8 multiplicaciones de matrices**:
 | Hacia atrás | dW = Xᵀ·dZ en cada capa | 3 |
 | Hacia atrás | dX = dZ·Wᵀ para pasar el error a la capa anterior | 2 |
 
-Los datos son **sintéticos con la forma de MNIST** (784 valores por ejemplo, 10 clases):
-cada clase tiene un prototipo aleatorio y cada ejemplo es su prototipo más ruido gaussiano.
-No se descarga nada y todo es reproducible con semillas fijas.
+Los datos son **dígitos 0–9 sintéticos de 28×28** con la forma de MNIST: el programa dibuja
+cada dígito como en un display de 7 segmentos, con tamaño, grosor y posición al azar
+(±2 píxeles) y ruido gaussiano (σ = 0.35). 10 240 imágenes de entrenamiento y 2 048 de
+prueba. No se descarga nada y todo es reproducible con semillas fijas.
 
-Resultados (mismas condiciones que abajo: en batería; varían ±40 % entre corridas):
+Resultados (`./build/visor`, 2026-12-07, en batería; los tiempos varían entre corridas):
 
 | | Resultado |
 |---|---|
-| Exactitud en prueba | 11.4 % (azar) → 84.5 % en 8 épocas (100 % en entrenamiento: memoriza) |
+| Exactitud en prueba | 9.3 % (azar) → **90.9 %** en 10 épocas (98.8 % en entrenamiento) |
 | Operaciones que son multiplicaciones | **99.7 %** (616 MFLOP contra ~1.7 MFLOP por paso) |
-| Tiempo que es multiplicar | 56–70 % de cada época, a 57–78 GFLOPS |
-| Una época con MatrizCPU | 0.47–0.77 s |
-| Una época con el método ingenuo | ~51–54 s (estimado con 2 pasos medidos): **67–115× más lento** |
-| Multiplicaciones de una época en la T4 simulada | ~28 ms (kernel) contra 300–660 ms en la CPU |
+| Tiempo que es multiplicar | ~70 % de la época (mediana de 3), a ~100 GFLOPS |
+| Una época con MatrizCPU | 0.35 s |
+| Una época con el método ingenuo | ~50 s (estimado con 2 pasos medidos): **~140× más lento** |
 
 Lo que muestra:
 
 - **La multiplicación es el núcleo**: casi todo el cálculo de entrenar una red es
-  multiplicar matrices. Acelerarla es lo que convierte ~7 minutos (ingenuo) en ~5 segundos.
+  multiplicar matrices. Acelerarla es lo que convierte ~8 minutos (ingenuo) en menos de 4 segundos.
 - **Ley de Amdahl**: aunque sólo el 0.3 % de las operaciones no son multiplicaciones, se
-  llevan ~30–45 % del tiempo, porque son operaciones baratas que leen y escriben mucha
+  llevan ~30 % del tiempo, porque son operaciones baratas que leen y escriben mucha
   memoria (bias, ReLU, transpuestas, actualizar 535 818 pesos). Una vez que la
   multiplicación es rápida, el resto se vuelve el cuello de botella; por eso las librerías
   reales "fusionan" esas operaciones con la multiplicación.
@@ -222,6 +249,9 @@ código cliente no cambia.
   hilo: así el resultado no depende de cuántos hilos haya.
 - `BenchmarkResult` tiene campos extra para la GPU (`simulado`, `kernel_ms`,
   `transferencia_ms`) y `Matriz` tiene `nombre_backend()`.
+- `benchmark()` usa `std::chrono::steady_clock` en vez de `high_resolution_clock`: en
+  Linux/WSL2 éste es el reloj del sistema, que se ajusta con saltos, y llegó a dar un tiempo
+  negativo en una medición.
 - Dentro de cada bloque se acumula en un arreglo local de 64×64 y se recorre en orden k-i-j:
   con eso MatrizCPU pasó de ~60 a ~100 GFLOPS con 16 hilos, sin intrínsecos.
 - Se agregó `apps/red_neuronal.cpp` (entrenamiento completo de una red) y, en

@@ -36,6 +36,10 @@ target_link_libraries(benchmark PRIVATE matriz_paralela)
 add_executable(red_neuronal apps/red_neuronal.cpp)
 target_link_libraries(red_neuronal PRIVATE matriz_paralela)
 
+# Exporta mediciones reales a visor/datos.js para el visor web (visor/index.html).
+add_executable(visor apps/visor.cpp)
+target_link_libraries(visor PRIVATE matriz_paralela)
+
 enable_testing()
 add_executable(test_matriz tests/test_matriz.cpp)
 target_link_libraries(test_matriz PRIVATE matriz_paralela)
